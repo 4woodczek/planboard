@@ -1,0 +1,292 @@
+import React, { useState, useEffect, useMemo } from 'react';
+import { Search, CheckCircle2, AlertCircle, Info, Trash2, Edit3, Circle, Settings2, Save, X } from 'lucide-react';
+
+const App = () => {
+  // Kullanıcıdan gelen gerçek makine listesi
+  const realMachineNames = [
+    "CAN 54-800KG", "CAN 38-600KG", "CAN 58-800KG", "CAN 59-800KG", "CAN 60-800KG",
+    "CAN 61-800KG", "CAN 62-800KG", "CAN 63-800KG", "CAN 64-400KG", "CAN 65-400KG",
+    "CAN 72-300KG", "CAN 73-400KG", "CAN 50-400KG", "CAN 75-600KG", "CAN 79-600KG",
+    "CAN 77-600KG", "CAN 78-600KG", "CAN 42-1000KG", "CAN 43-1000KG", "CAN 47-600KG",
+    "CAN 37-600KG", "CAN 34-600KG", "CAN 35-600KG", "CAN 36-600KG", "CAN 38-600KG",
+    "CAN 39-800KG", "CAN 40-800KG", "CAN 41-800KG", "CAN 55-800KG", "CAN 57-1200KG",
+    "CAN 53-1200KG", "CAN 69-1200KG", "CAN 28-1200KG", "CAN 48-800KG", "CAN 49-800KG",
+    "CAN 51-800KG", "CAN 27-800KG", "CAN 31-600KG", "CAN 32-600KG"
+  ];
+
+  // Eyalet Yönetimi
+  const [machines, setMachines] = useState(() => {
+    const initial = [];
+    for (let i = 1; i <= 100; i++) {
+      // Eğer listede isim varsa onu kullan, yoksa varsayılan isim ver
+      const machineName = realMachineNames[i - 1] || `Makine ${i}`;
+      initial.push({
+        id: i,
+        name: machineName,
+        status: 'waiting', 
+        recipe: '',
+        fabricType: '',
+        notes: '',
+        lastUpdated: new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })
+      });
+    }
+    return initial;
+  });
+
+  const [selectedMachine, setSelectedMachine] = useState(null);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [filterStatus, setFilterStatus] = useState('all');
+  const [isBulkEditMode, setIsBulkEditMode] = useState(false);
+  const [bulkNames, setBulkNames] = useState('');
+
+  const openBulkEdit = () => {
+    const names = machines.map(m => m.name).join('\n');
+    setBulkNames(names);
+    setIsBulkEditMode(true);
+  };
+
+  const saveBulkNames = () => {
+    const nameList = bulkNames.split('\n');
+    setMachines(prev => prev.map((m, index) => ({
+      ...m,
+      name: nameList[index] || m.name
+    })));
+    setIsBulkEditMode(false);
+  };
+
+  const filteredMachines = useMemo(() => {
+    return machines.filter(m => {
+      const matchesSearch = m.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
+                            m.recipe.toLowerCase().includes(searchTerm.toLowerCase());
+      const matchesFilter = filterStatus === 'all' || m.status === filterStatus;
+      return matchesSearch && matchesFilter;
+    });
+  }, [machines, searchTerm, filterStatus]);
+
+  const updateMachine = (id, updates) => {
+    setMachines(prev => prev.map(m => 
+      m.id === id ? { ...m, ...updates, lastUpdated: new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) } : m
+    ));
+    if (selectedMachine && selectedMachine.id === id) {
+      setSelectedMachine(prev => ({ ...prev, ...updates }));
+    }
+  };
+
+  const getStatusColor = (status) => {
+    switch (status) {
+      case 'completed': return 'bg-emerald-600 text-white border-emerald-400'; 
+      case 'processing': return 'bg-blue-600 text-white border-blue-400';    
+      case 'waiting': return 'bg-rose-600 text-white border-rose-400';       
+      default: return 'bg-slate-700 text-slate-300 border-slate-600';
+    }
+  };
+
+  const getStatusLabel = (status) => {
+    switch (status) {
+      case 'completed': return 'Reçete Yazıldı';
+      case 'processing': return 'BOŞ';
+      case 'waiting': return 'Beklemede';
+      default: return 'Bilinmiyor';
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-950 text-slate-100 p-4 md:p-8 font-sans transition-colors duration-300">
+      <header className="max-w-7xl mx-auto mb-8">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div>
+            <h1 className="text-3xl font-extrabold text-white tracking-tight">Boyahane Kontrol Merkezi</h1>
+            <p className="text-slate-400 mt-1">Sistemdeki Tüm Makineler ve Kapasiteler</p>
+          </div>
+          
+          <div className="flex flex-wrap items-center gap-3">
+            <button 
+              onClick={openBulkEdit}
+              className="flex items-center gap-2 px-4 py-2.5 bg-slate-800 hover:bg-slate-700 rounded-xl border border-slate-700 transition-all font-semibold text-sm"
+            >
+              <Settings2 className="w-4 h-4 text-emerald-400" />
+              LİSTEYİ DÜZENLE
+            </button>
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 w-4 h-4" />
+              <input 
+                type="text" 
+                placeholder="Makine/Kapasite Ara..." 
+                className="pl-10 pr-4 py-2.5 border border-slate-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-slate-900 text-white w-64"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+              />
+            </div>
+            <select 
+              className="px-4 py-2.5 border border-slate-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-slate-900 text-white cursor-pointer"
+              value={filterStatus}
+              onChange={(e) => setFilterStatus(e.target.value)}
+            >
+              <option value="all">Tüm Durumlar</option>
+              <option value="waiting">Beklemede (Kırmızı)</option>
+              <option value="processing">BOŞ (Mavi)</option>
+              <option value="completed">Reçete Yazıldı (Yeşil)</option>
+            </select>
+          </div>
+        </div>
+      </header>
+
+      {isBulkEditMode && (
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-slate-900 border border-slate-800 w-full max-w-2xl rounded-3xl overflow-hidden shadow-2xl">
+            <div className="p-6 border-b border-slate-800 flex justify-between items-center bg-slate-800/50">
+              <h2 className="text-xl font-bold flex items-center gap-2">
+                <Edit3 className="text-emerald-400" /> Makine Listesi Güncelle
+              </h2>
+              <button onClick={() => setIsBulkEditMode(false)} className="p-2 hover:bg-slate-700 rounded-full">
+                <X className="w-6 h-6" />
+              </button>
+            </div>
+            <div className="p-6">
+              <p className="text-sm text-slate-400 mb-4 italic">Her satıra bir isim gelecek şekilde düzenleyin.</p>
+              <textarea 
+                className="w-full h-80 bg-slate-950 border border-slate-800 rounded-xl p-4 font-mono text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
+                value={bulkNames}
+                onChange={(e) => setBulkNames(e.target.value)}
+              />
+              <div className="flex gap-3 mt-6">
+                <button 
+                  onClick={saveBulkNames}
+                  className="flex-1 py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl flex items-center justify-center gap-2"
+                >
+                  <Save className="w-5 h-5" /> KAYDET
+                </button>
+                <button 
+                  onClick={() => setIsBulkEditMode(false)}
+                  className="px-8 py-3 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold rounded-xl"
+                >
+                  İPTAL
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <main className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <div className="lg:col-span-2">
+          <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 xl:grid-cols-8 gap-3">
+            {filteredMachines.map((m) => (
+              <button
+                key={m.id}
+                onClick={() => setSelectedMachine(m)}
+                className={`min-h-[100px] flex flex-col items-center justify-center p-3 rounded-xl transition-all border-2 shadow-lg ${
+                  selectedMachine?.id === m.id ? 'ring-4 ring-emerald-500/30 scale-105 z-10 border-white' : 'border-transparent hover:scale-105'
+                } ${getStatusColor(m.status)}`}
+              >
+                <span className="text-[10px] opacity-70 font-black uppercase mb-1">NO: {m.id}</span>
+                <span className="text-[11px] font-bold text-center leading-tight mb-2 h-8 flex items-center">
+                  {m.name}
+                </span>
+                {m.status === 'completed' ? <CheckCircle2 className="w-5 h-5" /> : 
+                 m.status === 'processing' ? <Circle className="w-5 h-5" /> : 
+                 <AlertCircle className="w-5 h-5" />}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="lg:col-span-1">
+          {selectedMachine ? (
+            <div className="bg-slate-900 rounded-2xl shadow-2xl border border-slate-800 overflow-hidden sticky top-8">
+              <div className={`p-6 ${getStatusColor(selectedMachine.status)}`}>
+                <div className="flex justify-between items-start">
+                  <div className="flex items-center gap-2 flex-1">
+                    <Edit3 className="w-5 h-5 opacity-70 flex-shrink-0" />
+                    <input 
+                      className="bg-transparent text-xl font-bold focus:outline-none border-b border-white/20 focus:border-white w-full"
+                      value={selectedMachine.name}
+                      onChange={(e) => updateMachine(selectedMachine.id, { name: e.target.value })}
+                    />
+                  </div>
+                </div>
+                <p className="mt-2 text-sm font-medium bg-black/20 inline-block px-2 py-0.5 rounded italic">
+                  {getStatusLabel(selectedMachine.status)}
+                </p>
+              </div>
+
+              <div className="p-6 space-y-6">
+                <div>
+                  <label className="block text-xs font-bold text-slate-500 mb-3 uppercase tracking-widest">Durum Ayarla</label>
+                  <div className="grid grid-cols-3 gap-2">
+                    <button onClick={() => updateMachine(selectedMachine.id, { status: 'waiting' })} className={`py-2 rounded-lg text-[10px] font-bold border ${selectedMachine.status === 'waiting' ? 'bg-rose-600 border-rose-400 text-white' : 'bg-slate-800 border-slate-700 text-slate-400'}`}>BEKLEMEDE</button>
+                    <button onClick={() => updateMachine(selectedMachine.id, { status: 'processing' })} className={`py-2 rounded-lg text-[10px] font-bold border ${selectedMachine.status === 'processing' ? 'bg-blue-600 border-blue-400 text-white' : 'bg-slate-800 border-slate-700 text-slate-400'}`}>BOŞ</button>
+                    <button onClick={() => updateMachine(selectedMachine.id, { status: 'completed' })} className={`py-2 rounded-lg text-[10px] font-bold border ${selectedMachine.status === 'completed' ? 'bg-emerald-600 border-emerald-400 text-white' : 'bg-slate-800 border-slate-700 text-slate-400'}`}>REÇETE HAZIR</button>
+                  </div>
+                </div>
+
+                <div className="space-y-4 text-white">
+                  <div>
+                    <label className="block text-sm font-semibold text-slate-400 mb-1">Reçete / Parti</label>
+                    <input 
+                      className="w-full px-4 py-2.5 bg-slate-800 border border-slate-700 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none"
+                      value={selectedMachine.recipe}
+                      onChange={(e) => updateMachine(selectedMachine.id, { recipe: e.target.value })}
+                      placeholder="Reçete kodunu girin..."
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-semibold text-slate-400 mb-1">Kumaş Türü</label>
+                    <input 
+                      className="w-full px-4 py-2.5 bg-slate-800 border border-slate-700 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none"
+                      value={selectedMachine.fabricType}
+                      onChange={(e) => updateMachine(selectedMachine.id, { fabricType: e.target.value })}
+                      placeholder="Pamuk, polyester vb."
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-semibold text-slate-400 mb-1">Özel Not</label>
+                    <textarea 
+                      className="w-full px-4 py-2.5 bg-slate-800 border border-slate-700 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none h-24 resize-none"
+                      value={selectedMachine.notes}
+                      onChange={(e) => updateMachine(selectedMachine.id, { notes: e.target.value })}
+                      placeholder="Eklemek istediğiniz notlar..."
+                    />
+                  </div>
+                </div>
+
+                <div className="pt-4 border-t border-slate-800 flex gap-2">
+                  <button onClick={() => setSelectedMachine(null)} className="flex-1 px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold rounded-xl text-sm">KAPAT</button>
+                  <button onClick={() => updateMachine(selectedMachine.id, { recipe: '', fabricType: '', notes: '', status: 'waiting' })} className="p-2.5 bg-rose-900/30 text-rose-500 hover:bg-rose-900/50 rounded-xl border border-rose-900/50"><Trash2 className="w-5 h-5" /></button>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="h-full flex flex-col items-center justify-center p-8 bg-slate-900/50 rounded-2xl border-2 border-dashed border-slate-800 text-slate-600">
+              <div className="w-16 h-16 rounded-full bg-slate-800 flex items-center justify-center mb-4">
+                <Info className="w-8 h-8 opacity-50" />
+              </div>
+              <p className="text-center font-bold uppercase tracking-widest text-xs">Bir Makine Seçin</p>
+            </div>
+          )}
+        </div>
+      </main>
+
+      <footer className="max-w-7xl mx-auto mt-12 grid grid-cols-2 md:grid-cols-4 gap-4 pb-12 text-white">
+        <div className="bg-slate-900 p-5 rounded-2xl border border-slate-800 shadow-xl">
+          <p className="text-[10px] text-slate-500 font-black uppercase">Makineler</p>
+          <p className="text-3xl font-black">100</p>
+        </div>
+        <div className="bg-rose-900/20 p-5 rounded-2xl border border-rose-900/30 shadow-xl">
+          <p className="text-[10px] text-rose-400 font-black uppercase">Beklemede</p>
+          <p className="text-3xl font-black text-rose-500">{machines.filter(m => m.status === 'waiting').length}</p>
+        </div>
+        <div className="bg-blue-900/20 p-5 rounded-2xl border border-blue-900/30 shadow-xl">
+          <p className="text-[10px] text-blue-400 font-black uppercase">BOŞ</p>
+          <p className="text-3xl font-black text-blue-500">{machines.filter(m => m.status === 'processing').length}</p>
+        </div>
+        <div className="bg-emerald-900/20 p-5 rounded-2xl border border-emerald-900/30 shadow-xl">
+          <p className="text-[10px] text-emerald-400 font-black uppercase">Reçete Hazır</p>
+          <p className="text-3xl font-black text-emerald-500">{machines.filter(m => m.status === 'completed').length}</p>
+        </div>
+      </footer>
+    </div>
+  );
+};
+
+export default App;
